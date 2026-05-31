@@ -1,0 +1,91 @@
+# ============================================================================
+# mac-dev-bootstrap configuration
+# ----------------------------------------------------------------------------
+# Toggle any component on/off. Re-running the script is always safe (idempotent):
+# anything already installed is detected and skipped.
+#
+# Tip: run `python3 bootstrap.py --dry-run` first to preview everything.
+# ============================================================================
+
+[runtime_versions]
+python = "3.13"        # installed & set global via pyenv
+node = "lts"           # nvm install --lts
+java = "21"            # Temurin JDK (cask: temurin@21)
+dotnet = "9"           # .NET SDK (cask: dotnet-sdk)
+
+[foundation]
+homebrew = true
+oh_my_zsh = true
+zsh_autosuggestions = true
+zsh_syntax_highlighting = true
+nerd_font = true          # font-meslo-lg-nerd-font
+
+[editors_git]
+xcode_clt = true          # Xcode Command Line Tools
+vscode = true             # VS Code (cask)
+vscode_copilot = true     # GitHub Copilot + Copilot Chat extensions
+github_cli = true         # gh
+ssh_key = true            # generate ed25519 key if none exists
+gpg_signing = true        # generate GPG key + configure commit signing
+git_global_config = true  # prompts for name/email at runtime
+
+[languages]
+python = true             # pyenv + uv
+node = true               # nvm
+dotnet = true             # .NET SDK
+java = true               # Temurin JDK
+cpp_toolchain = true      # llvm / build tooling for ROM decomp
+
+[azure]
+azure_cli = true          # az
+azure_developer_cli = true  # azd
+bicep = true              # via `az bicep install`
+terraform = true
+functions_core_tools = true  # azure-functions-core-tools@4
+static_web_apps_cli = true   # @azure/static-web-apps-cli (npm)
+storage_explorer = true   # cask
+azurite = true            # local storage emulator (npm)
+cosmos_emulator = true    # Docker linux emulator (image pulled, documented)
+
+[containers_data]
+docker_desktop = true
+kubectl = true
+helm = true
+k9s = true
+postgresql = true         # postgresql@16 + service
+redis = true              # redis + service
+
+[agentic]
+create_venv = true        # ~/dev/agents/.venv via uv
+openai_sdk = true
+anthropic_sdk = true
+langchain = true          # langchain + langgraph
+semantic_kernel = true
+autogen = true            # autogen-agentchat + autogen-ext
+pydantic_ai = true
+azure_ai_sdks = true      # azure-ai-projects, azure-ai-inference, azure-identity
+mcp_sdk = true            # mcp (Model Context Protocol Python SDK)
+jupyter = true
+ollama = true
+pgvector = true           # requires postgresql
+
+[agentic.ollama_models]
+# Models pulled by `ollama pull`. Sized for 32 GB unified memory.
+pull = ["qwen2.5-coder:7b", "llama3.2:3b"]
+
+[romhacking]
+devkitpro = true          # devkitARM + gba-dev + nds-dev groups
+agbcc = true              # Emerald/FireRed C compiler (built + documented)
+mgba = true               # cask
+porymap = true            # cask if available, else GitHub release
+poryscript = true         # release binary
+gimp = true               # cask
+aseprite = true           # cask (note: may be paid/source build)
+desmume = true            # NDS emulator (cask)
+hex_fiend = true          # native macOS hex editor (HMA alternative)
+dotnet_runtime_for_wintools = true  # so HMA / Tilemap Studio can run via Wine/Crossover
+document_windows_tools = true       # write workaround notes to the report
+
+[scaffold]
+create_dev_dirs = true    # ~/dev/{azure,agents,romhacks}
+starter_readmes = true
