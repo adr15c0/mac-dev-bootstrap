@@ -9,7 +9,8 @@ loaded development machine across three domains:
 
 The script is **idempotent** (safe to re-run), **config-driven** (toggle anything in
 `config.toml`), and supports a full **`--dry-run`** preview. It uses only the Python
-standard library, so it runs on the stock macOS `python3` before Homebrew exists.
+standard library and runs on the stock macOS `python3` (3.9+) **before Homebrew
+exists** — no Python upgrade or `pip install` is needed to get started.
 
 ---
 
@@ -27,9 +28,10 @@ python3 bootstrap.py --dry-run --all
 python3 bootstrap.py --all
 ```
 
-> **Requires Python 3.11+** (for `tomllib`). macOS ships a recent enough `python3`.
-> If `python3 --version` shows older, install Xcode Command Line Tools first:
-> `xcode-select --install`.
+> **Runs on the stock macOS `python3` (3.9+)** — no upgrade needed. On Python 3.11+
+> the standard-library `tomllib` is used; on older versions a small built-in TOML
+> reader parses `config.toml`. If `python3` is missing entirely, install the Xcode
+> Command Line Tools first: `xcode-select --install`.
 
 ---
 

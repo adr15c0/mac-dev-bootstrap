@@ -14,7 +14,9 @@ Usage:
     python3 bootstrap.py --only azure containers
     python3 bootstrap.py --config path/to/config.toml
 
-Requires Python 3.11+ (uses tomllib). The stock macOS python3 works.
+Runs on the stock macOS python3 (3.9+). Uses only the standard library:
+tomllib is used when available (3.11+), otherwise a small built-in TOML
+reader parses config.toml so no upgrade or pip install is needed first.
 """
 
 from __future__ import annotations
@@ -51,15 +53,118 @@ DOMAINS = [
 
 
 def _load_config(path: Path) -> dict:
-    try:
-        import tomllib
-    except ModuleNotFoundError:
-        sys.exit("Python 3.11+ is required (tomllib not found). "
-                 "Run with the system python3 on macOS.")
     if not path.exists():
         sys.exit(f"Config file not found: {path}")
-    with path.open("rb") as fh:
-        return tomllib.load(fh)
+    text = path.read_text(encoding="utf-8")
+
+    # Prefer the stdlib parser on 3.11+, then an installed tomli, and finally
+    # fall back to a minimal built-in reader so this runs on stock macOS 3.9
+    # before Homebrew (and a newer Python) ever exists.
+    try:
+        import tomllib  # Python 3.11+
+        return tomllib.loads(text)
+    except ModuleNotFoundError:
+        pass
+    try:
+        import tomli  # optional backport, if present
+        return tomli.loads(text)
+    except ModuleNotFoundError:
+        pass
+    return _minimal_toml_load(text)
+
+
+def _strip_toml_comment(line: str) -> str:
+    """Remove a trailing # comment, ignoring # inside quoted strings."""
+    in_str: str | None = None
+    out: list[str] = []
+    for ch in line:
+        if in_str:
+            out.append(ch)
+            if ch == in_str:
+                in_str = None
+        elif ch in ('"', "'"):
+            in_str = ch
+            out.append(ch)
+        elif ch == "#":
+            break
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _split_top_level_commas(s: str) -> list[str]:
+    """Split on commas that are not inside quoted strings."""
+    parts: list[str] = []
+    buf: list[str] = []
+    in_str: str | None = None
+    for ch in s:
+        if in_str:
+            buf.append(ch)
+            if ch == in_str:
+                in_str = None
+        elif ch in ('"', "'"):
+            in_str = ch
+            buf.append(ch)
+        elif ch == ",":
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if "".join(buf).strip():
+        parts.append("".join(buf))
+    return parts
+
+
+def _parse_toml_value(raw: str):
+    raw = raw.strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        if not inner:
+            return []
+        return [_parse_toml_value(v) for v in _split_top_level_commas(inner)]
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        return raw[1:-1]
+    if raw == "true":
+        return True
+    if raw == "false":
+        return False
+    try:
+        return int(raw)
+    except ValueError:
+        pass
+    try:
+        return float(raw)
+    except ValueError:
+        pass
+    return raw
+
+
+def _minimal_toml_load(text: str) -> dict:
+    """Tiny TOML reader covering exactly what config.toml uses:
+    [tables], [nested.tables], key = value, booleans, strings, ints/floats,
+    and single-line arrays of strings. Not a general TOML parser.
+    """
+    data: dict = {}
+    current: dict = data
+    for raw_line in text.splitlines():
+        line = _strip_toml_comment(raw_line).strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            path = line[1:-1].strip()
+            current = data
+            for part in path.split("."):
+                part = part.strip()
+                node = current.setdefault(part, {})
+                if not isinstance(node, dict):
+                    node = current[part] = {}
+                current = node
+            continue
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        current[key.strip()] = _parse_toml_value(value)
+    return data
 
 
 def _parse_args() -> argparse.Namespace:
