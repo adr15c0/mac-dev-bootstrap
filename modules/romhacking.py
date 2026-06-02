@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 from lib import brew
 from lib.runner import Runner, Status, command_exists
+
+# Official macOS .pkg installer — the old Homebrew tap no longer exists.
+_DEVKITPRO_PKG_URL = (
+    "https://github.com/devkitPro/pacman/releases/download/v6.0.2/"
+    "devkitpro-pacman-installer.pkg"
+)
 
 
 def install(r: Runner, cfg: dict, romhacks_dir: Path, notes: list[str]) -> None:
@@ -54,22 +61,48 @@ def _install_devkitpro(r: Runner, notes: list[str]) -> None:
         _ensure_devkitpro_shellenv(r)
         return
 
-    # devkitPro ships a macOS pkg + pacman. Install pacman bootstrap, then groups.
-    brew.tap(r, "devkitpro/devkitpro")
-    status = brew.ensure_formula(r, "devkitpro-pacman", label="devkitPro pacman")
-    if status == Status.FAILED:
-        notes.append(
-            "devkitPro: automatic install failed. Install manually from "
-            "https://github.com/devkitPro/pacman/releases then run "
-            "`sudo dkp-pacman -S gba-dev nds-dev`."
-        )
-        return
+    # The old Homebrew tap (devkitpro/devkitpro) no longer exists.
+    # devkitPro now ships a macOS .pkg installer.
+    if not command_exists("dkp-pacman"):
+        _install_devkitpro_pkg(r, notes)
+        if not r.dry_run and not command_exists("dkp-pacman"):
+            # pkg install failed; fall back to manual-install note.
+            notes.append(
+                "devkitPro: automatic install failed. Install manually from "
+                "https://github.com/devkitPro/pacman/releases then run "
+                "`sudo dkp-pacman -S gba-dev nds-dev`."
+            )
+            return
+    else:
+        r.ok("devkitPro pacman already installed")
 
     r.info("Installing gba-dev and nds-dev groups (needs sudo)…")
     r.run("sudo dkp-pacman --noconfirm -S gba-dev nds-dev", shell=True, check=False)
     _ensure_devkitpro_shellenv(r)
     r.report.add("devkitPro (gba-dev, nds-dev)",
                  Status.DRY_RUN if r.dry_run else Status.INSTALLED)
+
+
+def _install_devkitpro_pkg(r: Runner, notes: list[str]) -> None:
+    """Download and install the official devkitPro pacman .pkg for macOS."""
+    r.info(f"Downloading devkitPro pacman installer from {_DEVKITPRO_PKG_URL}…")
+    tmp_dir = Path(tempfile.mkdtemp())
+    pkg_path = tmp_dir / "devkitpro-pacman-installer.pkg"
+
+    r.run(["curl", "-fsSL", "-o", str(pkg_path), _DEVKITPRO_PKG_URL], check=False)
+
+    if not r.dry_run and not pkg_path.exists():
+        r.error("Failed to download devkitPro pacman installer.")
+        r.report.add("devkitPro pacman", Status.FAILED, "download failed")
+        return
+
+    r.info("Running devkitPro pacman installer (needs sudo)…")
+    r.run(["sudo", "installer", "-pkg", str(pkg_path), "-target", "/"], check=False)
+    r.report.add("devkitPro pacman", Status.DRY_RUN if r.dry_run else Status.INSTALLED)
+
+    if not r.dry_run:
+        pkg_path.unlink(missing_ok=True)
+        tmp_dir.rmdir()
 
 
 def _ensure_devkitpro_shellenv(r: Runner) -> None:
